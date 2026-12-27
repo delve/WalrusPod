@@ -153,3 +153,8 @@ if (project.hasProperty("antennaPodPlayPublisherCredentials")) {
         serviceAccountCredentials.set(file(antennaPodPlayPublisherCredentials))
     }
 }
+
+if (project.hasProperty("walrusPodRelease")) {
+    android.defaultConfig.versionCode += project.property("walrusPodRelease").toInteger()
+    android.defaultConfig.versionName += "-walruspod" + project.property("walrusPodRelease")
+}
