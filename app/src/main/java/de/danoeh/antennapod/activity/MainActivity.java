@@ -77,6 +77,8 @@ import de.danoeh.antennapod.ui.screen.home.HomeFragment;
 import de.danoeh.antennapod.ui.screen.playback.audio.AudioPlayerFragment;
 import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
+import de.danoeh.antennapod.ui.screen.smartplaylist.SmartPlaylistPlayer;
+import de.danoeh.antennapod.ui.screen.smartplaylist.SmartPlaylistsFragment;
 import de.danoeh.antennapod.ui.screen.subscriptions.SubscriptionFragment;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
 import de.danoeh.antennapod.ui.common.BottomSheetBackPressedCallback;
@@ -120,6 +122,10 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         setTheme(lastTheme);
         if (savedInstanceState != null) {
             ensureGeneratedViewIdGreaterThan(savedInstanceState.getInt(KEY_GENERATED_VIEW_ID, 0));
+        }
+        if (savedInstanceState != null
+                || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            getIntent().removeExtra(MainActivityStarter.EXTRA_SMART_PLAYLIST_ID);
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         super.onCreate(savedInstanceState);
@@ -449,6 +455,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             case StatisticsFragment.TAG:
                 fragment = new StatisticsFragment();
                 break;
+            case SmartPlaylistsFragment.TAG:
+                fragment = new SmartPlaylistsFragment();
+                break;
             case DiscoveryFragment.TAG:
                 fragment = new DiscoveryFragment();
                 break;
@@ -735,6 +744,8 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 }
             }
             sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        } else if (intent.hasExtra(MainActivityStarter.EXTRA_SMART_PLAYLIST_ID)) {
+            SmartPlaylistPlayer.playById(this, intent.getLongExtra(MainActivityStarter.EXTRA_SMART_PLAYLIST_ID, 0));
         } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false)) {
             sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
             bottomSheetCallback.onSlide(null, 1.0f);

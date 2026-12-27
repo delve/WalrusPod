@@ -91,5 +91,12 @@
                 android:key="prefSkipKeepsEpisode"
                 android:summary="@string/pref_skip_keeps_episodes_sum"
                 android:title="@string/pref_skip_keeps_episodes_title"/>
+        <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:enabled="true"
+                android:key="prefSmartPlaylistAutomation"
+                android:summaryOff="@string/smart_playlist_automation_off"
+                android:summaryOn="@string/smart_playlist_automation_on"
+                android:title="@string/smart_playlist_automation_title"/>
     </PreferenceCategory>
 </PreferenceScreen>

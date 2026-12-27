@@ -90,6 +90,20 @@
             android:summary="@string/episode_filters_description"
             android:title="@string/episode_filters_label" />
 
+        <SwitchPreferenceCompat
+            android:icon="@drawable/ic_download"
+            android:key="oldestFirst"
+            android:persistent="false"
+            android:summary="@string/oldest_first_summary"
+            android:title="@string/oldest_first_title" />
+
+        <de.danoeh.antennapod.ui.preferences.preference.MaterialListPreference
+            android:entries="@array/oldest_first_count_values"
+            android:entryValues="@array/oldest_first_count_values"
+            android:key="oldestFirstCount"
+            android:persistent="false"
+            android:title="@string/oldest_first_count_title" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

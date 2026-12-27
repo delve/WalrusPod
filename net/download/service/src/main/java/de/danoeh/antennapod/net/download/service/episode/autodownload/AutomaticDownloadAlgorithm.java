@@ -8,13 +8,17 @@ import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.OldestFirstDownloads;
+import de.danoeh.antennapod.storage.database.SmartPlaylistPicker;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 
@@ -53,17 +57,22 @@ public class AutomaticDownloadAlgorithm {
                 boolean autoDownloadQueueEnabled = UserPreferences.isEnableAutodownloadQueue();
                 final List<FeedItem> newItems = DBReader.getAutoDownloadCandidates(
                         globalAutoDownloadEnabled, autoDownloadQueueEnabled);
-                final List<FeedItem> candidates = new ArrayList<>();
+                final Set<Long> oldestFirstFeeds = OldestFirstDownloads.getCounts().keySet();
+                final Set<FeedItem> uniqueCandidates = new LinkedHashSet<>(
+                        OldestFirstDownloads.getDownloadCandidates());
+                uniqueCandidates.addAll(SmartPlaylistPicker.getDownloadCandidates());
 
                 for (FeedItem newItem : newItems) {
                     FeedPreferences feedPrefs = newItem.getFeed().getPreferences();
                     boolean shouldAdd = (autoDownloadQueueEnabled && newItem.isTagged(FeedItem.TAG_QUEUE))
-                            || (feedPrefs.isAutoDownload(globalAutoDownloadEnabled)
+                            || (!oldestFirstFeeds.contains(newItem.getFeedId())
+                            && feedPrefs.isAutoDownload(globalAutoDownloadEnabled)
                             && feedPrefs.getFilter().shouldAutoDownload(newItem));
                     if (shouldAdd) {
-                        candidates.add(newItem);
+                        uniqueCandidates.add(newItem);
                     }
                 }
+                final List<FeedItem> candidates = new ArrayList<>(uniqueCandidates);
 
                 // filter items that are not auto downloadable
                 Iterator<FeedItem> it = candidates.iterator();

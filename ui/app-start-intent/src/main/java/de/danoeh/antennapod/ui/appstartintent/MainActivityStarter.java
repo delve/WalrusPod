@@ -17,6 +17,7 @@ public class MainActivityStarter {
     public static final String EXTRA_FRAGMENT_TAG = "fragment_tag";
     public static final String EXTRA_OPEN_DRAWER = "open_drawer";
     public static final String EXTRA_OPEN_DOWNLOAD_LOGS = "open_download_logs";
+    public static final String EXTRA_SMART_PLAYLIST_ID = "smart_playlist_id";
     public static final String EXTRA_FRAGMENT_ARGS = "fragment_args";
 
     private final Intent intent;

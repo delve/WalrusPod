@@ -35,10 +35,12 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
+import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManager;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
+import de.danoeh.antennapod.storage.database.OldestFirstDownloads;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.synchronization.AuthenticationDialog;
 import de.danoeh.antennapod.ui.screen.feed.RenameFeedDialog;
@@ -70,11 +72,14 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
     private static final String PREF_RENAME = "rename";
     private static final String PREF_TAGS = "tags";
     private static final String PREF_EDIT_FEED_URL = "editFeedUrl";
+    private static final String PREF_OLDEST_FIRST = "oldestFirst";
+    private static final String PREF_OLDEST_FIRST_COUNT = "oldestFirstCount";
     private static final String PREF_RECONNECT_LOCAL_FOLDER = "reconnectLocalFolder";
 
     private Feed feed;
     private Disposable disposable;
     private FeedPreferences feedPreferences;
+    private int oldestFirstCount = 0;
 
     public static FeedSettingsPreferenceFragment newInstance(long feedId) {
         FeedSettingsPreferenceFragment fragment = new FeedSettingsPreferenceFragment();
@@ -125,6 +130,8 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         long feedId = getArguments().getLong(EXTRA_FEED_ID);
         disposable = Maybe.create((MaybeOnSubscribe<Feed>) emitter -> {
             Feed feed = DBReader.getFeed(feedId, false, 0, 0);
+            Integer storedCount = OldestFirstDownloads.getCounts().get(feedId);
+            oldestFirstCount = storedCount != null ? storedCount : 0;
             if (feed != null) {
                 emitter.onSuccess(feed);
             } else {
@@ -141,6 +148,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                     updateAutoDeleteSummary();
                     updateAutoDownloadEnabledSummary();
                     updateNewEpisodesActionSummary();
+                    setupOldestFirst();
 
                     findPreference(PREF_RECONNECT_LOCAL_FOLDER).setVisible(feed.isLocalFeed());
                     if (feed.isLocalFeed()) {
@@ -148,6 +156,8 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                         findPreference(PREF_AUTODOWNLOAD).setVisible(false);
                         findPreference(PREF_EPISODE_FILTER).setVisible(false);
                         findPreference(PREF_EDIT_FEED_URL).setVisible(false);
+                        findPreference(PREF_OLDEST_FIRST).setVisible(false);
+                        findPreference(PREF_OLDEST_FIRST_COUNT).setVisible(false);
                     }
 
                     findPreference(PREF_SCREEN).setVisible(true);
@@ -306,6 +316,35 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
             alert.show();
             return true;
         });
+    }
+
+    private void setupOldestFirst() {
+        SwitchPreferenceCompat oldestFirst = findPreference(PREF_OLDEST_FIRST);
+        oldestFirst.setOnPreferenceChangeListener((preference, newValue) -> {
+            setOldestFirstCount(Boolean.TRUE.equals(newValue) ? OldestFirstDownloads.DEFAULT_COUNT : 0);
+            return false;
+        });
+        findPreference(PREF_OLDEST_FIRST_COUNT).setOnPreferenceChangeListener((preference, newValue) -> {
+            setOldestFirstCount(Integer.parseInt((String) newValue));
+            return false;
+        });
+        updateOldestFirst();
+    }
+
+    private void setOldestFirstCount(int count) {
+        oldestFirstCount = count;
+        OldestFirstDownloads.setCount(feed.getId(), count);
+        AutoDownloadManager.getInstance().autodownloadUndownloadedItems(requireContext().getApplicationContext());
+        updateOldestFirst();
+    }
+
+    private void updateOldestFirst() {
+        SwitchPreferenceCompat oldestFirst = findPreference(PREF_OLDEST_FIRST);
+        oldestFirst.setChecked(oldestFirstCount > 0);
+        ListPreference count = findPreference(PREF_OLDEST_FIRST_COUNT);
+        count.setVisible(oldestFirstCount > 0);
+        count.setValue("" + oldestFirstCount);
+        count.setSummary("" + oldestFirstCount);
     }
 
     private void updateAutoDeleteSummary() {

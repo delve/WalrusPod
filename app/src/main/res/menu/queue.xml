@@ -25,6 +25,11 @@
         android:title="@string/sort" />
 
     <item
+        android:id="@+id/smart_playlists_item"
+        android:title="@string/smart_playlists_label"
+        custom:showAsAction="never" />
+
+    <item
         android:id="@+id/clear_queue"
         android:title="@string/clear_queue_label"
         custom:showAsAction="collapseActionView"

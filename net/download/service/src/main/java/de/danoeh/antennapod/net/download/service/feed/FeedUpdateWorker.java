@@ -28,6 +28,8 @@ import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 import de.danoeh.antennapod.storage.database.DBWriter;
+import de.danoeh.antennapod.storage.database.SmartPlaylistPicker;
+import de.danoeh.antennapod.storage.database.SmartPlaylistQueue;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.model.download.DownloadError;
 import de.danoeh.antennapod.model.download.DownloadResult;
@@ -65,6 +67,7 @@ public class FeedUpdateWorker extends Worker {
         newEpisodesNotification.loadCountersBeforeRefresh();
 
         List<Feed> toUpdate;
+        String tag = getInputData().getString(FeedUpdateManagerImpl.EXTRA_TAG);
         long feedId = getInputData().getLong(FeedUpdateManagerImpl.EXTRA_FEED_ID, -1);
         boolean allAreLocal = true;
         boolean force = false;
@@ -75,6 +78,10 @@ public class FeedUpdateWorker extends Worker {
             Iterator<Feed> itr = toUpdate.iterator();
             while (itr.hasNext()) {
                 Feed feed = itr.next();
+                if (tag != null && !SmartPlaylistPicker.belongsToTag(feed, tag)) {
+                    itr.remove();
+                    continue;
+                }
                 if (!feed.getPreferences().getKeepUpdated() || feed.getState() != Feed.STATE_SUBSCRIBED) {
                     itr.remove();
                     continue;
@@ -110,7 +117,11 @@ public class FeedUpdateWorker extends Worker {
                 return Result.retry();
             }
         }
+        long newestItemBeforeRefresh = DBReader.getNewestItemId();
         refreshFeeds(toUpdate,  force);
+        if (DBReader.getNewestItemId() > newestItemBeforeRefresh) {
+            SmartPlaylistQueue.rebuildAfterRefresh(getApplicationContext());
+        }
 
         NonSubscribedFeedsCleaner.deleteOldNonSubscribedFeeds(getApplicationContext());
         AutoDownloadManager.getInstance().autodownloadUndownloadedItems(getApplicationContext());

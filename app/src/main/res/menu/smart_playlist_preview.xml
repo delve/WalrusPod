@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:custom="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/refresh_item"
+        android:title="@string/smart_playlist_pick_again"
+        android:icon="@drawable/ic_refresh"
+        custom:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/edit_item"
+        android:title="@string/smart_playlist_edit"
+        android:icon="@drawable/ic_pencil"
+        custom:showAsAction="ifRoom" />
+
+</menu>

@@ -279,6 +279,24 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".activity.SelectSmartPlaylistActivity"
+            android:label="@string/smart_playlists_label"
+            android:icon="@drawable/ic_shortcut_playlist"
+            android:theme="@style/Theme.AntennaPod.Splash.Translucent"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".ui.screen.smartplaylist.SmartPlaylistAutomationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.delve.walruspod.action.PLAY_SMART_PLAYLIST" />
+                <action android:name="io.github.delve.walruspod.action.REBUILD_SMART_PLAYLIST" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:authorities="@string/provider_authority"
             android:name="androidx.core.content.FileProvider"
