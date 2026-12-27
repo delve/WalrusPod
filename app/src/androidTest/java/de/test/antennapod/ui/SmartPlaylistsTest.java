@@ -108,6 +108,7 @@ public class SmartPlaylistsTest {
         assertEquals(2, newQueue.size());
         Awaitility.await("Playlist starts").atMost(2, TimeUnit.SECONDS).untilAsserted(() -> assertEquals(
                 newQueue.get(0).getMedia().getId(), PlaybackPreferences.getCurrentlyPlayingFeedMediaId()));
+        waitForViewGlobally(allOf(withId(R.id.playerFragment), isDisplayed()), 2000);
         onView(withText(R.string.undo)).perform(click());
         Awaitility.await("Queue restored").atMost(5, TimeUnit.SECONDS).untilAsserted(
                 () -> assertEquals(oldQueue, DBReader.getQueue()));
