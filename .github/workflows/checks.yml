@@ -180,10 +180,17 @@ jobs:
 
   ci-summary:
     name: "CI Summary"
+    if: always()
     needs:
       - wrapper-validation
+      - static-analysis
       - emulator-test
       - unit-test
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All checks passed"
+      - name: Check that all jobs succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'
