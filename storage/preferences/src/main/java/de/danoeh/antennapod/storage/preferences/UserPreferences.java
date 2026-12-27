@@ -23,6 +23,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -69,6 +70,9 @@ public abstract class UserPreferences {
     public static final String PREF_GLOBAL_DEFAULT_SORTED_ORDER = "prefGlobalDefaultSortedOrder";
     public static final String PREF_QUEUE_KEEP_SORTED = "prefQueueKeepSorted";
     public static final String PREF_QUEUE_KEEP_SORTED_ORDER = "prefQueueKeepSortedOrder";
+    private static final String PREF_QUEUE_SMART_PLAYLIST = "prefQueueSmartPlaylist";
+    private static final String PREF_QUEUE_SMART_PLAYLIST_ITEMS = "prefQueueSmartPlaylistItems";
+    public static final String PREF_SMART_PLAYLIST_AUTOMATION = "prefSmartPlaylistAutomation";
     public static final String PREF_NEW_EPISODES_ACTION = "prefNewEpisodesAction";
     private static final String PREF_DOWNLOADS_SORTED_ORDER = "prefDownloadSortedOrder";
     private static final String PREF_INBOX_SORTED_ORDER = "prefInboxSortedOrder";
@@ -912,5 +916,33 @@ public abstract class UserPreferences {
 
     public static void setPrefFilterAllEpisodes(String filter) {
         prefs.edit().putString(PREF_FILTER_ALL_EPISODES, filter).apply();
+    }
+
+    public static long getQueueSmartPlaylist() {
+        return prefs.getLong(PREF_QUEUE_SMART_PLAYLIST, 0);
+    }
+
+    @NonNull
+    public static Set<Long> getQueueSmartPlaylistItems() {
+        Set<Long> items = new HashSet<>();
+        for (String id : TextUtils.split(prefs.getString(PREF_QUEUE_SMART_PLAYLIST_ITEMS, ""), ",")) {
+            items.add(Long.parseLong(id));
+        }
+        return items;
+    }
+
+    public static void setQueueSmartPlaylist(long playlistId, @NonNull Set<Long> itemIds) {
+        prefs.edit()
+                .putLong(PREF_QUEUE_SMART_PLAYLIST, playlistId)
+                .putString(PREF_QUEUE_SMART_PLAYLIST_ITEMS, TextUtils.join(",", itemIds))
+                .apply();
+    }
+
+    public static void clearQueueSmartPlaylist() {
+        setQueueSmartPlaylist(0, Collections.emptySet());
+    }
+
+    public static boolean isSmartPlaylistAutomationEnabled() {
+        return prefs.getBoolean(PREF_SMART_PLAYLIST_AUTOMATION, false);
     }
 }

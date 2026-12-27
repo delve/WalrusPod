@@ -261,7 +261,10 @@ public class PodDBAdapter {
             TABLE_NAME_DOWNLOAD_LOG,
             TABLE_NAME_QUEUE,
             TABLE_NAME_SIMPLECHAPTERS,
-            TABLE_NAME_FAVORITES
+            TABLE_NAME_FAVORITES,
+            SmartPlaylistTables.TABLE_NAME_PLAYLISTS,
+            SmartPlaylistTables.TABLE_NAME_RULES,
+            SmartPlaylistTables.TABLE_NAME_OLDEST_FIRST
     };
 
     public static final String SELECT_KEY_ITEM_ID = "item_id";
@@ -354,7 +357,7 @@ public class PodDBAdapter {
                     + TABLE_NAME_FEED_ITEMS + "." + KEY_DESCRIPTION
             + " FROM " + TABLE_NAME_FEED_ITEMS
             + JOIN_FEED_ITEM_AND_MEDIA;
-    private static final String SELECT_FEED_ITEMS_AND_MEDIA =
+    static final String SELECT_FEED_ITEMS_AND_MEDIA =
             "SELECT " + KEYS_FEED_ITEM_WITHOUT_DESCRIPTION + ", " + KEYS_FEED_MEDIA
             + " FROM " + TABLE_NAME_FEED_ITEMS
             + JOIN_FEED_ITEM_AND_MEDIA;
@@ -403,6 +406,10 @@ public class PodDBAdapter {
 
     public synchronized void close() {
         // do nothing
+    }
+
+    SQLiteDatabase getDatabase() {
+        return db;
     }
 
     /**
@@ -1125,6 +1132,10 @@ public class PodDBAdapter {
         return db.rawQuery(query, null);
     }
 
+    public final Cursor getNewestItemIdCursor() {
+        return db.rawQuery("SELECT MAX(" + KEY_ID + ") FROM " + TABLE_NAME_FEED_ITEMS, null);
+    }
+
     public final Cursor getAutoDownloadCandidatesCursor(boolean globalAutoDownloadEnabled, boolean includeQueue) {
         String feedAutoDownloadCondition = globalAutoDownloadEnabled
                 ? "!=" + FeedPreferences.AutoDownloadSetting.DISABLED.code
@@ -1612,6 +1623,14 @@ public class PodDBAdapter {
         public void onUpgrade(final SQLiteDatabase db, final int oldVersion, final int newVersion) {
             Log.w("DBAdapter", "Upgrading from version " + oldVersion + " to " + newVersion + ".");
             DBUpgrader.upgrade(db, oldVersion, newVersion);
+        }
+
+        @Override
+        public void onOpen(final SQLiteDatabase db) {
+            super.onOpen(db);
+            if (!db.isReadOnly()) {
+                SmartPlaylistTables.createIfMissing(db);
+            }
         }
     }
 }

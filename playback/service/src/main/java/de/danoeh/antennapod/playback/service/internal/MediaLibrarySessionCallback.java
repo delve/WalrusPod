@@ -12,6 +12,7 @@ import androidx.core.util.Pair;
 import androidx.media.utils.MediaConstants;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.CommandButton;
@@ -31,13 +32,18 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.model.playlist.SmartPlaylist;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
 import de.danoeh.antennapod.playback.base.RewindAfterPauseUtils;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
 import de.danoeh.antennapod.playback.service.R;
 import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.SmartPlaylistPicker;
+import de.danoeh.antennapod.storage.database.SmartPlaylistQueue;
+import de.danoeh.antennapod.storage.database.SmartPlaylistStore;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
+import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
 import org.greenrobot.eventbus.EventBus;
 import io.reactivex.rxjava3.core.Maybe;
@@ -55,10 +61,12 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
     private static final String MEDIA_ID_EPISODES = "episodes";
     private static final String MEDIA_ID_SUBSCRIPTIONS = "subscriptions";
     private static final String MEDIA_ID_CONTINUE_LISTENING = "continue_listening";
+    private static final String MEDIA_ID_SMART_PLAYLISTS = "smart_playlists";
+    private static final String MEDIA_ID_SMART_PLAYLIST_PREFIX = "SmartPlaylistId:";
     private static final int CONTINUE_LISTENING_NUM_EPISODES = 8;
     private static final ImmutableList<String> BROWSABLE_MEDIA_IDS = ImmutableList.of(
             MEDIA_ID_ROOT, MEDIA_ID_QUEUE, MEDIA_ID_DOWNLOADS, MEDIA_ID_EPISODES,
-            MEDIA_ID_SUBSCRIPTIONS, MEDIA_ID_CONTINUE_LISTENING);
+            MEDIA_ID_SUBSCRIPTIONS, MEDIA_ID_CONTINUE_LISTENING, MEDIA_ID_SMART_PLAYLISTS);
 
     protected static final SessionCommand SESSION_COMMAND_REWIND
             = new SessionCommand("rewind", Bundle.EMPTY);
@@ -254,6 +262,9 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             return Futures.immediateFuture(new MediaSession.MediaItemsWithStartPosition(
                     mediaItems, index, startPositionMs));
         }
+        if (mediaItems.get(index).mediaId.startsWith(MEDIA_ID_SMART_PLAYLIST_PREFIX)) {
+            return playSmartPlaylist(mediaItems.get(index).mediaId);
+        }
         String searchQuery = mediaItems.get(index).requestMetadata.searchQuery;
         if (searchQuery != null) {
             if ("".equals(searchQuery)) {
@@ -306,6 +317,44 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                             Collections.emptyList(), index, startPositionMs));
                 });
         return future;
+    }
+
+    @UnstableApi
+    private ListenableFuture<MediaSession.MediaItemsWithStartPosition> playSmartPlaylist(String mediaId) {
+        SettableFuture<MediaSession.MediaItemsWithStartPosition> future = SettableFuture.create();
+        Single.fromCallable(() -> {
+            SmartPlaylist playlist = SmartPlaylistStore.getPlaylist(
+                    Long.parseLong(mediaId.substring(MEDIA_ID_SMART_PLAYLIST_PREFIX.length())));
+            if (playlist == null) {
+                throw new IllegalArgumentException("Smart playlist not found");
+            }
+            List<FeedItem> items = SmartPlaylistPicker.pick(playlist).getItems();
+            if (items.isEmpty()) {
+                EventBus.getDefault().post(new MessageEvent(context.getString(R.string.smart_playlist_no_match)));
+                throw new IllegalArgumentException("Smart playlist is empty");
+            }
+            SmartPlaylistQueue.replace(context, playlist.getId(), items);
+            FeedMedia media = items.get(0).getMedia();
+            long startPosition = RewindAfterPauseUtils.calculatePositionWithRewind(
+                    (int) SkipUtils.skipIntroIfNecessary(context, media), media.getLastPlayedTimeStatistics());
+            return new MediaSession.MediaItemsWithStartPosition(Collections.singletonList(
+                    MediaItemAdapter.fromPlayable(context, media, false)), 0, startPosition);
+        })
+                .subscribeOn(Schedulers.io())
+                .subscribe(future::set, future::setException);
+        return future;
+    }
+
+    private MediaItem createSmartPlaylistItem(SmartPlaylist playlist) {
+        return new MediaItem.Builder()
+                .setMediaId(MEDIA_ID_SMART_PLAYLIST_PREFIX + playlist.getId())
+                .setMediaMetadata(new MediaMetadata.Builder()
+                        .setTitle(playlist.getName())
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                        .setIsPlayable(true)
+                        .setIsBrowsable(false)
+                        .build())
+                .build();
     }
 
     @Override
@@ -433,12 +482,30 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
 
         switch (parentId) {
             case MEDIA_ID_ROOT:
-                Single.fromCallable(() -> ImmutableList.of(
-                                createBrowsableMediaItem(MEDIA_ID_CONTINUE_LISTENING),
-                                createBrowsableMediaItem(MEDIA_ID_QUEUE),
-                                createBrowsableMediaItem(MEDIA_ID_DOWNLOADS),
-                                createBrowsableMediaItem(MEDIA_ID_EPISODES),
-                                createBrowsableMediaItem(MEDIA_ID_SUBSCRIPTIONS)))
+                Single.fromCallable(() -> {
+                    ImmutableList.Builder<MediaItem> builder = new ImmutableList.Builder<>();
+                    builder.add(createBrowsableMediaItem(MEDIA_ID_CONTINUE_LISTENING));
+                    builder.add(createBrowsableMediaItem(MEDIA_ID_QUEUE));
+                    if (!SmartPlaylistStore.getPlaylists().isEmpty()) {
+                        builder.add(createBrowsableMediaItem(MEDIA_ID_SMART_PLAYLISTS));
+                    }
+                    builder.add(createBrowsableMediaItem(MEDIA_ID_DOWNLOADS));
+                    builder.add(createBrowsableMediaItem(MEDIA_ID_EPISODES));
+                    builder.add(createBrowsableMediaItem(MEDIA_ID_SUBSCRIPTIONS));
+                    return builder.build();
+                })
+                        .subscribeOn(Schedulers.io())
+                        .subscribe(items -> future.set(LibraryResult.ofItemList(items, params)),
+                                future::setException);
+                return future;
+            case MEDIA_ID_SMART_PLAYLISTS:
+                Single.fromCallable(() -> {
+                    ImmutableList.Builder<MediaItem> builder = new ImmutableList.Builder<>();
+                    for (SmartPlaylist playlist : SmartPlaylistStore.getPlaylists()) {
+                        builder.add(createSmartPlaylistItem(playlist));
+                    }
+                    return builder.build();
+                })
                         .subscribeOn(Schedulers.io())
                         .subscribe(items -> future.set(LibraryResult.ofItemList(items, params)),
                                 future::setException);
@@ -582,6 +649,9 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             case MEDIA_ID_SUBSCRIPTIONS:
                 return MediaItemAdapter.from(context, MEDIA_ID_SUBSCRIPTIONS,
                         context.getString(R.string.subscriptions_label), R.drawable.ic_subscriptions_black, null);
+            case MEDIA_ID_SMART_PLAYLISTS:
+                return MediaItemAdapter.from(context, MEDIA_ID_SMART_PLAYLISTS,
+                        context.getString(R.string.smart_playlists_label), R.drawable.ic_playlist_play_black, null);
             case MEDIA_ID_CONTINUE_LISTENING:
                 return MediaItemAdapter.from(context, MEDIA_ID_CONTINUE_LISTENING,
                         context.getString(R.string.current_playing_episode), R.drawable.ic_play_48dp_black, null);

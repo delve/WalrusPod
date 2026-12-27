@@ -1056,6 +1056,91 @@
     <string name="echo_share_heading">My favorite podcasts</string>
     <string name="echo_share">My year %d in podcasts. #AntennaPodEcho</string>
 
+    <!-- Smart playlists -->
+    <string name="smart_playlists_label">Smart playlists</string>
+    <string name="smart_playlists_label_short">Smart</string>
+    <string name="smart_playlists_empty_title">No smart playlists</string>
+    <string name="smart_playlists_empty_message">A smart playlist fills your queue by rules, such as the newest 3 episodes from one tag. Tap the plus button to create one.</string>
+    <string name="smart_playlist_add">Add smart playlist</string>
+    <string name="smart_playlist_edit">Edit</string>
+    <string name="smart_playlist_save">Save</string>
+    <string name="smart_playlist_duplicate">Duplicate</string>
+    <string name="smart_playlist_copy_name">%1$s (copy)</string>
+    <string name="smart_playlist_delete_confirmation">Please confirm that you want to delete the smart playlist \"%1$s\".</string>
+    <string name="smart_playlist_discard_changes">Discard your changes to this smart playlist?</string>
+    <string name="smart_playlist_discard">Discard</string>
+    <string name="smart_playlist_name">Name</string>
+    <string name="smart_playlist_name_missing">Enter a name</string>
+    <string name="smart_playlist_name_taken">Another smart playlist already has this name</string>
+    <string name="smart_playlist_rules">Rules</string>
+    <string name="smart_playlist_add_rule">Add rule</string>
+    <string name="smart_playlist_edit_rule">Edit rule</string>
+    <string name="smart_playlist_remove_rule">Remove rule</string>
+    <string name="smart_playlist_options">Options</string>
+    <string name="smart_playlist_time_limit">Time limit in minutes</string>
+    <string name="smart_playlist_time_limit_help">Leave empty for no limit. Episodes that do not fit are left out.</string>
+    <string name="smart_playlist_auto_download">Download ahead of time</string>
+    <string name="smart_playlist_auto_download_help">Follows your automatic download conditions and episode limit. Random rules are not downloaded ahead of time.</string>
+    <string name="smart_playlist_default">Default smart playlist</string>
+    <string name="smart_playlist_default_marker">default</string>
+    <string name="smart_playlist_rebuild_at_end">Fill the queue again when it runs out</string>
+    <string name="smart_playlist_rebuild_on_refresh">Fill the queue again when a refresh finds new episodes</string>
+    <string name="smart_playlist_pick_again">Pick again</string>
+    <string name="smart_playlist_no_match">No episode matches this smart playlist. Your queue was not changed.</string>
+    <string name="smart_playlist_not_found">Smart playlist not found</string>
+    <string name="smart_playlist_playing">Queue replaced with \"%1$s\"</string>
+    <string name="smart_playlist_preview_empty">No episode matches these rules</string>
+    <string name="smart_playlist_preview_summary">%1$s, %2$s in total</string>
+    <string name="smart_playlist_rule_unavailable">A podcast or tag is no longer available, so its rule is skipped.</string>
+    <plurals name="smart_playlist_unknown_length">
+        <item quantity="one">%d episode was left out because its length is not known yet.</item>
+        <item quantity="other">%d episodes were left out because their length is not known yet.</item>
+    </plurals>
+    <string name="smart_playlist_rule_from">From</string>
+    <string name="smart_playlist_rule_which_first">Which first</string>
+    <string name="smart_playlist_rule_how_many">How many</string>
+    <string name="smart_playlist_rule_take_all">All matching episodes</string>
+    <string name="smart_playlist_rule_only">Only include</string>
+    <string name="smart_playlist_rule_downloaded">Downloaded</string>
+    <string name="smart_playlist_rule_favorites">Favorites</string>
+    <string name="smart_playlist_rule_in_progress">In progress</string>
+    <string name="smart_playlist_rule_max_age">Published in the last days (empty for any time)</string>
+    <string name="smart_playlist_rule_title_words">Words in the title (empty for any title)</string>
+    <string name="smart_playlist_source_all">All podcasts</string>
+    <string name="smart_playlist_source_feed">One podcast</string>
+    <string name="smart_playlist_source_tag">One tag</string>
+    <string name="smart_playlist_source_tag_name">tag %1$s</string>
+    <string name="smart_playlist_source_missing">an unavailable podcast</string>
+    <string name="smart_playlist_order_newest">Newest</string>
+    <string name="smart_playlist_order_oldest">Oldest</string>
+    <string name="smart_playlist_order_random">Random</string>
+    <string name="smart_playlist_media_any">Audio and video</string>
+    <string name="smart_playlist_media_audio">Audio only</string>
+    <string name="smart_playlist_media_video">Video only</string>
+    <string name="smart_playlist_sentence_newest">Newest %1$d from %2$s</string>
+    <string name="smart_playlist_sentence_oldest">Oldest %1$d from %2$s</string>
+    <string name="smart_playlist_sentence_random">Random %1$d from %2$s</string>
+    <string name="smart_playlist_sentence_all_newest">All from %1$s, newest first</string>
+    <string name="smart_playlist_sentence_all_oldest">All from %1$s, oldest first</string>
+    <string name="smart_playlist_sentence_all_random">All from %1$s, in random order</string>
+    <string name="smart_playlist_filter_downloaded">downloaded</string>
+    <string name="smart_playlist_filter_favorites">favorites</string>
+    <string name="smart_playlist_filter_in_progress">in progress</string>
+    <string name="smart_playlist_filter_audio">audio only</string>
+    <string name="smart_playlist_filter_video">video only</string>
+    <plurals name="smart_playlist_filter_max_age">
+        <item quantity="one">last %d day</item>
+        <item quantity="other">last %d days</item>
+    </plurals>
+    <string name="smart_playlist_filter_title_words">title contains \"%1$s\"</string>
+    <string name="smart_playlist_select">Select smart playlist</string>
+    <string name="smart_playlist_automation_title">Control by other apps</string>
+    <string name="smart_playlist_automation_off">Let apps such as Tasker play or rebuild a smart playlist</string>
+    <string name="smart_playlist_automation_on">Other apps can send a broadcast to this app with the action io.github.delve.walruspod.action.PLAY_SMART_PLAYLIST or io.github.delve.walruspod.action.REBUILD_SMART_PLAYLIST. Put the name of the smart playlist in the extra \"playlist\".</string>
+    <string name="oldest_first_title">Download oldest first</string>
+    <string name="oldest_first_summary">Keep the next unplayed episodes downloaded, starting with the oldest. Replaces automatic download for this podcast.</string>
+    <string name="oldest_first_count_title">Episodes to keep downloaded</string>
+
     <!-- WearOS specific strings (unused in main app module, so we need to suppress the warnings) -->
     <string name="wearos_connected_to" tools:ignore="UnusedResources">Connected to %s</string>
     <string name="wearos_version" tools:ignore="UnusedResources">Version %s</string>

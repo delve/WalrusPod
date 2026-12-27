@@ -839,4 +839,14 @@ public final class DBReader {
             adapter.close();
         }
     }
+
+    public static synchronized long getNewestItemId() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (Cursor cursor = adapter.getNewestItemIdCursor()) {
+            return cursor.moveToFirst() ? cursor.getLong(0) : 0;
+        } finally {
+            adapter.close();
+        }
+    }
 }

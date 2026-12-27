@@ -112,6 +112,9 @@ public class DBWriter {
             if (UserPreferences.shouldDeleteRemoveFromQueue()) {
                 DBWriter.removeQueueItemSynchronous(context, false, media.getItemId());
             }
+            if (media.getItem() != null && OldestFirstDownloads.getCounts().containsKey(media.getItem().getFeedId())) {
+                AutoDownloadManager.getInstance().autodownloadUndownloadedItems(context);
+            }
         });
     }
 
@@ -385,6 +388,10 @@ public class DBWriter {
             adapter.open();
             final List<FeedItem> queue = DBReader.getQueue();
 
+            if (queue.isEmpty()) {
+                UserPreferences.clearQueueSmartPlaylist();
+            }
+
             List<FeedItem>  markAsUnplayed = new ArrayList<>();
             List<QueueEvent> events = new ArrayList<>();
             List<FeedItem> updatedItems = new ArrayList<>();
@@ -430,7 +437,7 @@ public class DBWriter {
      * @param events Replaces the events by a single SORT event if the list has to be sorted automatically.
      */
     private static void applySortOrder(List<FeedItem> queue, List<QueueEvent> events) {
-        if (!UserPreferences.isQueueKeepSorted()) {
+        if (!UserPreferences.isQueueKeepSorted() || UserPreferences.getQueueSmartPlaylist() != 0) {
             // queue is not in keep sorted mode, there's nothing to do
             return;
         }
@@ -457,6 +464,7 @@ public class DBWriter {
             PodDBAdapter adapter = PodDBAdapter.getInstance();
             adapter.open();
             adapter.clearQueue();
+            UserPreferences.clearQueueSmartPlaylist();
             adapter.close();
             EventBus.getDefault().post(QueueEvent.cleared());
         });
@@ -904,6 +912,7 @@ public class DBWriter {
 
             permutor.reorder(queue);
             adapter.setQueue(queue);
+            UserPreferences.clearQueueSmartPlaylist();
             if (broadcastUpdate) {
                 EventBus.getDefault().post(QueueEvent.sorted(queue));
             }
@@ -992,7 +1001,7 @@ public class DBWriter {
      * Submit to the DB thread only if caller is not already on the DB thread. Otherwise,
      * just execute synchronously
      */
-    private static Future<?> runOnDbThread(Runnable runnable) {
+    static Future<?> runOnDbThread(Runnable runnable) {
         if ("DatabaseExecutor".equals(Thread.currentThread().getName())) {
             runnable.run();
             return Futures.immediateFuture(null);
