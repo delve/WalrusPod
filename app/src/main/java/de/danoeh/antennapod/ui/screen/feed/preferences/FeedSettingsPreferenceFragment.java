@@ -35,6 +35,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
+import de.danoeh.antennapod.net.download.service.episode.autodownload.EpisodeCleanupAlgorithmFactory;
 import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManager;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -333,8 +334,17 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
 
     private void setOldestFirstCount(int count) {
         oldestFirstCount = count;
-        OldestFirstDownloads.setCount(feed.getId(), count);
-        AutoDownloadManager.getInstance().autodownloadUndownloadedItems(requireContext().getApplicationContext());
+        long feedId = feed.getId();
+        Context context = requireContext().getApplicationContext();
+        Completable.fromAction(() -> {
+            OldestFirstDownloads.setCount(feedId, count).get();
+            AutoDownloadManager.getInstance().autodownloadUndownloadedItems(context);
+            if (count > 0 && EpisodeCleanupAlgorithmFactory.build().isEpisodeLimitReached()) {
+                EventBus.getDefault().post(new MessageEvent(context.getString(R.string.oldest_first_limit_reached)));
+            }
+        })
+                .subscribeOn(Schedulers.io())
+                .subscribe(() -> { }, error -> Log.e(TAG, Log.getStackTraceString(error)));
         updateOldestFirst();
     }
 

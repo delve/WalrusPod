@@ -37,6 +37,12 @@
     </item>
 
     <item
+        android:id="@+id/edit_tags"
+        android:menuCategory="container"
+        custom:showAsAction="never"
+        android:title="@string/edit_tags" />
+
+    <item
         android:id="@+id/share_feed"
         android:menuCategory="container"
         custom:showAsAction="never"
