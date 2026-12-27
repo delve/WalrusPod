@@ -1,3 +1,11 @@
+# WalrusPod
+
+<img src="ui/common/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="WalrusPod icon" height="96">
+
+WalrusPod is an unofficial version of [AntennaPod](https://github.com/AntennaPod/AntennaPod), the open-source podcast manager for Android. It is not supported by the AntennaPod team, so please report problems [here](https://github.com/delve/WalrusPod/issues). Like AntennaPod, it is licensed under the [GNU General Public License (GPL-3.0)](LICENSE).
+
+The rest of this page is AntennaPod's own README.
+
 # AntennaPod
 
 [![GitHub check runs](https://img.shields.io/github/actions/workflow/status/AntennaPod/AntennaPod/checks.yml?branch=develop)](https://github.com/AntennaPod/AntennaPod/actions/workflows/checks.yml?query=branch%3Adevelop)
