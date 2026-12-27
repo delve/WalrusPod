@@ -1,6 +1,6 @@
-First WalrusPod release, for user testing. It has passed the automated tests but has not been tried on a real phone yet.
+Test build of WalrusPod. It has passed the automated tests but may not have been tried on a real phone.
 
-WalrusPod is an unofficial version of AntennaPod 3.13.0. The AntennaPod team does not support it, so please report problems [here](https://github.com/delve/WalrusPod/issues).
+WalrusPod is an unofficial version of AntennaPod. The AntennaPod team does not support it, so please report problems [here](https://github.com/delve/WalrusPod/issues).
 
 ## What's new compared with AntennaPod
 - **Smart playlists**: saved, ordered lists of rules, such as "Newest 3 from tag News", that fill the queue. There is a preview first and an undo afterwards.

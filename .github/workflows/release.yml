@@ -1,6 +1,10 @@
 name: Release
 
 on:
+  workflow_run:
+    workflows: [ Checks ]
+    types: [ completed ]
+    branches: [ walruspod ]
   workflow_dispatch:
   pull_request:
     paths:
@@ -11,11 +15,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'walruspod' }}
+
+env:
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
 jobs:
-  build:
-    name: "Build release"
+  plan:
+    name: "Plan release"
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     permissions:
       contents: read
       checks: read
@@ -23,9 +34,13 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       name: ${{ steps.version.outputs.name }}
       code: ${{ steps.version.outputs.code }}
+      number: ${{ steps.version.outputs.number }}
+      previous: ${{ steps.changes.outputs.previous }}
+      release: ${{ steps.changes.outputs.release }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require passed checks on walruspod
@@ -50,6 +65,34 @@ jobs:
             echo "name=$base-walruspod$number"
             echo "code=$((code + number))"
           } >> "$GITHUB_OUTPUT"
+      - name: Look for app changes
+        id: changes
+        run: |
+          previous=$(git describe --tags --match 'walruspod-*' --abbrev=0 "$RELEASE_SHA" 2>/dev/null || true)
+          release=true
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            if [ "$RELEASE_SHA" != "$(git rev-parse origin/walruspod)" ]; then
+              echo "::notice::A newer commit is on walruspod, so this one is not released"
+              release=false
+            elif [ -n "$previous" ] && ! git diff --name-only "$previous" "$RELEASE_SHA" | grep -vE '^(\.github|scripts|store-metadata|config|app-wearos)/|\.md$|/src/(test|androidTest)/'; then
+              echo "::notice::The app has not changed since $previous"
+              release=false
+            fi
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: "Build release"
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
       - name: Set up JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -59,7 +102,7 @@ jobs:
         run: keytool -genkeypair -dname "cn=WalrusPod CI" -alias alias -keystore app/keystore -storepass password -keypass password -keyalg RSA -keysize 2048 -validity 10
       - name: Build
         env:
-          NUMBER: ${{ steps.version.outputs.number }}
+          NUMBER: ${{ needs.plan.outputs.number }}
         run: ./gradlew :app:assemblePlayRelease "-PwalrusPodRelease=$NUMBER"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -70,7 +113,7 @@ jobs:
 
   sign:
     name: "Sign release"
-    needs: build
+    needs: [ plan, build ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -81,13 +124,13 @@ jobs:
           name: temporary-key-apk
       - name: Sign
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
-          VERSION: ${{ needs.build.outputs.name }}
+          RELEASE_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
+          VERSION: ${{ needs.plan.outputs.name }}
         run: |
           keystore="$RUNNER_TEMP/release.p12"
           trap 'rm -f "$keystore"' EXIT
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
               echo "::error::The release signing secrets are not set"
               exit 1
@@ -102,8 +145,8 @@ jobs:
       - name: Verify
         id: verify
         env:
-          VERSION: ${{ needs.build.outputs.name }}
-          CODE: ${{ needs.build.outputs.code }}
+          VERSION: ${{ needs.plan.outputs.name }}
+          CODE: ${{ needs.plan.outputs.code }}
         run: |
           apk="WalrusPod-$VERSION.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
@@ -113,7 +156,7 @@ jobs:
           grep "^package:" <<< "$badging"
           grep -qF "versionCode='$CODE' versionName='$VERSION'" <<< "$badging"
           package=$("$tools/aapt2" dump packagename "$apk")
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$package" != "io.github.delve.walruspod" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$package" != "io.github.delve.walruspod" ]; then
             echo "::error::Unexpected app ID $package"
             exit 1
           fi
@@ -127,12 +170,13 @@ jobs:
 
   smoke-test:
     name: "Smoke test"
-    needs: [ build, sign ]
+    needs: [ plan, sign ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -140,7 +184,7 @@ jobs:
           path: new
       - name: Download previous release
         id: previous
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -164,12 +208,12 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/workflows/smokeTestRelease.sh "${{ needs.sign.outputs.package }}" "new/WalrusPod-${{ needs.build.outputs.name }}.apk" "${{ steps.previous.outputs.apk }}"
+          script: bash .github/workflows/smokeTestRelease.sh "${{ needs.sign.outputs.package }}" "new/WalrusPod-${{ needs.plan.outputs.name }}.apk" "${{ steps.previous.outputs.apk }}"
 
   publish:
     name: "Publish release"
-    if: github.event_name == 'workflow_dispatch'
-    needs: [ build, smoke-test ]
+    if: github.event_name != 'pull_request'
+    needs: [ plan, smoke-test ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -177,6 +221,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -185,11 +230,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.name }}
-          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.name }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
         run: |
           {
             cat .github/release-notes.md
             printf '\n## Source code\nWalrusPod is licensed under the GPL-3.0. The complete source code for this release is at %s/%s/tree/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG"
           } > notes.md
-          gh release create "$TAG" WalrusPod-* --target "$GITHUB_SHA" --prerelease --title "WalrusPod $VERSION" --notes-file notes.md
+          gh release create "$TAG" WalrusPod-* --target "$RELEASE_SHA" --prerelease --title "WalrusPod $VERSION" --notes-file notes.md --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
