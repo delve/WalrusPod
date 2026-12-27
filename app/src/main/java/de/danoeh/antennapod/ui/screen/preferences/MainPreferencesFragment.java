@@ -47,6 +47,7 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
         copyrightNotice.setIcon(R.drawable.ic_info_white);
         copyrightNotice.getIcon().mutate()
                 .setColorFilter(new PorterDuffColorFilter(0xffcc0000, PorterDuff.Mode.MULTIPLY));
+        copyrightNotice.setTitle(R.string.app_name);
         copyrightNotice.setSummary(R.string.fork_copyright_notice);
         findPreference(PREF_CATEGORY_PROJECT).getParent().addPreference(copyrightNotice);
     }
