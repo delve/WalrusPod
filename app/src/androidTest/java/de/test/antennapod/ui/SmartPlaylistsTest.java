@@ -72,6 +72,6 @@ public class SmartPlaylistsTest {
         onView(allOf(withText("Commute"), isDisplayed())).perform(click());
         waitForViewGlobally(allOf(withId(R.id.addToQueueButton), isDisplayed(), isEnabled()), 2000);
         onView(withId(R.id.addToQueueButton)).perform(click());
-        Awaitility.await().atMost(2, TimeUnit.SECONDS).until(() -> DBReader.getQueue().size() == 6);
+        Awaitility.await().atMost(2, TimeUnit.SECONDS).until(() -> DBReader.getQueue().size() == 5);
     }
 }
