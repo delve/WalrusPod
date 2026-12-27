@@ -1,8 +1,7 @@
 name: Release
 
 on:
-  push:
-    tags: [ 'walruspod-*' ]
+  workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -17,7 +16,11 @@ jobs:
     name: "Build release"
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       name: ${{ steps.version.outputs.name }}
       code: ${{ steps.version.outputs.code }}
     steps:
@@ -25,20 +28,25 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Require passed checks on walruspod
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/walruspod" ] || { echo "::error::Releases must be started from the walruspod branch"; exit 1; }
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=CI%20Summary" --jq '.check_runs[0].conclusion')
+          [ "$result" = "success" ] || { echo "::error::Checks have not passed on this commit"; exit 1; }
       - name: Determine version
         id: version
         run: |
           base=$(grep -oP '^\s*versionName "\K[^"]+' app/build.gradle)
           code=$(grep -oP '^\s*versionCode \K[0-9]+' app/build.gradle)
-          number=1
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            number="${GITHUB_REF_NAME##*-}"
-            [[ "$number" =~ ^[1-9][0-9]?$ ]] || { echo "::error::Release number must be between 1 and 99"; exit 1; }
-            [ "$GITHUB_REF_NAME" = "walruspod-$base-$number" ] || { echo "::error::Tag must be named walruspod-$base-<number>"; exit 1; }
-            git merge-base --is-ancestor HEAD origin/walruspod || { echo "::error::Tag is not on the walruspod branch"; exit 1; }
-          fi
+          last=$(git tag --list "walruspod-$base-*" | grep -oP -- '-\K[0-9]+$' | sort -n | tail -1 || true)
+          number=$((${last:-0} + 1))
+          [ "$number" -le 99 ] || { echo "::error::Release number must be between 1 and 99"; exit 1; }
           {
             echo "number=$number"
+            echo "tag=walruspod-$base-$number"
             echo "name=$base-walruspod$number"
             echo "code=$((code + number))"
           } >> "$GITHUB_OUTPUT"
@@ -73,13 +81,13 @@ jobs:
           name: temporary-key-apk
       - name: Sign
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ github.ref_type == 'tag' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
+          RELEASE_KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           VERSION: ${{ needs.build.outputs.name }}
         run: |
           keystore="$RUNNER_TEMP/release.p12"
           trap 'rm -f "$keystore"' EXIT
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
               echo "::error::The release signing secrets are not set"
               exit 1
@@ -105,7 +113,7 @@ jobs:
           grep "^package:" <<< "$badging"
           grep -qF "versionCode='$CODE' versionName='$VERSION'" <<< "$badging"
           package=$("$tools/aapt2" dump packagename "$apk")
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$package" != "io.github.delve.walruspod" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$package" != "io.github.delve.walruspod" ]; then
             echo "::error::Unexpected app ID $package"
             exit 1
           fi
@@ -132,7 +140,7 @@ jobs:
           path: new
       - name: Download previous release
         id: previous
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -160,13 +168,16 @@ jobs:
 
   publish:
     name: "Publish release"
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch'
     needs: [ build, smoke-test ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: signed-apk
@@ -175,7 +186,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.name }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          notes="WalrusPod is an unofficial version of AntennaPod, licensed under the GPL-3.0.
-          The complete source code for this release is at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" WalrusPod-* --verify-tag --prerelease --title "WalrusPod $VERSION" --notes "$notes"
+          {
+            cat .github/release-notes.md
+            printf '\n## Source code\nWalrusPod is licensed under the GPL-3.0. The complete source code for this release is at %s/%s/tree/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG"
+          } > notes.md
+          gh release create "$TAG" WalrusPod-* --target "$GITHUB_SHA" --prerelease --title "WalrusPod $VERSION" --notes-file notes.md
