@@ -104,11 +104,15 @@ public class SmartPlaylistsTest {
         waitForViewGlobally(allOf(withText("Commute"), isDisplayed()), 2000);
         onView(allOf(withId(R.id.primaryButton), isDisplayed())).perform(click());
         waitForViewGlobally(allOf(withText(R.string.undo), isDisplayed()), 5000);
-        assertEquals(2, DBReader.getQueue().size());
+        List<FeedItem> newQueue = DBReader.getQueue();
+        assertEquals(2, newQueue.size());
+        Awaitility.await("Playlist starts").atMost(2, TimeUnit.SECONDS).untilAsserted(() -> assertEquals(
+                newQueue.get(0).getMedia().getId(), PlaybackPreferences.getCurrentlyPlayingFeedMediaId()));
         onView(withText(R.string.undo)).perform(click());
-        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(() -> DBReader.getQueue().equals(oldQueue));
-        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(
-                () -> PlaybackPreferences.getCurrentlyPlayingFeedMediaId() == oldMediaId);
+        Awaitility.await("Queue restored").atMost(5, TimeUnit.SECONDS).untilAsserted(
+                () -> assertEquals(oldQueue, DBReader.getQueue()));
+        Awaitility.await("Episode restored").atMost(5, TimeUnit.SECONDS).untilAsserted(
+                () -> assertEquals(oldMediaId, PlaybackPreferences.getCurrentlyPlayingFeedMediaId()));
         EspressoTestUtils.tryKillPlaybackService();
     }
 }
