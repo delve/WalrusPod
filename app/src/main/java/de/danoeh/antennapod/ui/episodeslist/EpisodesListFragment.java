@@ -176,6 +176,11 @@ public abstract class EpisodesListFragment extends Fragment
 
         listAdapter = new EpisodeItemListAdapter(getActivity()) {
             @Override
+            protected boolean shouldSelectOnLongPress() {
+                return true;
+            }
+
+            @Override
             public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
                 super.onCreateContextMenu(menu, v, menuInfo);
                 if (!inActionMode()) {
