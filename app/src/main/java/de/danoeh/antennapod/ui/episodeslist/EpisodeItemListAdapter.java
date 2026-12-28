@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.ui.episodeslist;
 
 import android.app.Activity;
+import android.os.SystemClock;
 import android.view.ContextMenu;
 import android.view.InputDevice;
 import android.view.MenuInflater;
@@ -107,6 +108,7 @@ public class EpisodeItemListAdapter extends SelectableAdapter<EpisodeItemViewHol
             longPressedItem = item;
             longPressedPosition = holder.getBindingAdapterPosition();
             if (!inActionMode() && shouldSelectOnLongPress()) {
+                cancelTouchGesture((View) holder.itemView.getParent());
                 startSelectMode(longPressedPosition);
                 return true;
             }
@@ -134,6 +136,13 @@ public class EpisodeItemListAdapter extends SelectableAdapter<EpisodeItemViewHol
 
         afterBindViewHolder(holder, pos);
         holder.hideSeparatorIfNecessary();
+    }
+
+    private void cancelTouchGesture(View recyclerView) {
+        long now = SystemClock.uptimeMillis();
+        MotionEvent cancelEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        recyclerView.dispatchTouchEvent(cancelEvent);
+        cancelEvent.recycle();
     }
 
     protected boolean shouldSelectOnLongPress() {

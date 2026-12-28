@@ -377,6 +377,11 @@ public class CompletedDownloadsFragment extends Fragment
         }
 
         @Override
+        protected boolean shouldSelectOnLongPress() {
+            return true;
+        }
+
+        @Override
         public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
             super.onCreateContextMenu(menu, v, menuInfo);
             if (!inActionMode()) {

@@ -154,6 +154,11 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         registerForContextMenu(recyclerView);
         adapter = new EpisodeItemListAdapter(getActivity()) {
             @Override
+            protected boolean shouldSelectOnLongPress() {
+                return true;
+            }
+
+            @Override
             public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
                 super.onCreateContextMenu(menu, v, menuInfo);
                 if (!inActionMode()) {
@@ -165,8 +170,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
             @Override
             protected void onSelectedItemsUpdated() {
                 super.onSelectedItemsUpdated();
-                FeedItemMenuHandler.onPrepareMenu(floatingSelectMenu.getMenu(), getSelectedItems(),
-                        R.id.remove_inbox_item);
+                FeedItemMenuHandler.onPrepareMenu(floatingSelectMenu.getMenu(), getSelectedItems());
                 floatingSelectMenu.updateItemVisibility();
             }
         };
@@ -239,6 +243,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        adapter.endSelectMode();
         automaticSearchDebouncer.removeCallbacksAndMessages(null);
         EventBus.getDefault().unregister(this);
     }
@@ -508,6 +513,5 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
 
     private void searchViewFocusOn() {
         isOtherViewInFoucus = false;
-        searchView.requestFocus();
     }
 }
