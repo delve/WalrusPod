@@ -22,7 +22,6 @@ import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
-import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 
@@ -61,23 +60,16 @@ public class SmartPlaylistPlayer {
         }
         Context appContext = context.getApplicationContext();
         List<FeedItem> queue = new ArrayList<>(items);
-        Single.fromCallable(() -> {
-            PreviousState previous = new PreviousState();
-            previous.media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
-            previous.wasPlaying = PlaybackPreferences.getCurrentPlayerStatus()
-                    == PlaybackPreferences.PLAYER_STATUS_PLAYING;
-            previous.queue = SmartPlaylistQueue.replace(appContext, playlist.getId(), queue);
-            return previous;
-        })
+        Completable.fromAction(() -> SmartPlaylistQueue.replace(appContext, playlist.getId(), queue))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(previous -> {
+                .subscribe(() -> {
                     new PlaybackServiceStarter(appContext, queue.get(0).getMedia())
                             .callEvenIfRunning(true)
                             .start();
                     EventBus.getDefault().post(new MessageEvent(
                             appContext.getString(R.string.smart_playlist_playing, playlist.getName()),
-                            c -> undo(appContext, previous), appContext.getString(R.string.undo)));
+                            c -> undo(appContext, true), appContext.getString(R.string.undo)));
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
@@ -90,12 +82,28 @@ public class SmartPlaylistPlayer {
         post(context.getResources().getQuantityString(R.plurals.added_to_queue_message, items.size(), items.size()));
     }
 
-    private static void undo(Context context, PreviousState previous) {
-        Completable.fromAction(() -> SmartPlaylistQueue.restore(context, previous.queue))
+    public static void undo(@NonNull Context context) {
+        undo(context.getApplicationContext(), false);
+    }
+
+    private static void undo(Context context, boolean justReplaced) {
+        Maybe.fromCallable(() -> SmartPlaylistQueue.restore(context))
+                .filter(previous -> justReplaced || !previous.isCurrentEpisodeKept())
+                .map(previous -> {
+                    PreviousEpisode episode = new PreviousEpisode();
+                    FeedMedia media = DBReader.getFeedMedia(previous.getMediaId());
+                    if (media != null && media.getItem() != null && !media.getItem().isPlayed()) {
+                        episode.media = media;
+                    }
+                    episode.resume = previous.wasPlaying() && (justReplaced
+                            || PlaybackPreferences.getCurrentPlayerStatus()
+                                    == PlaybackPreferences.PLAYER_STATUS_PLAYING);
+                    return episode;
+                })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(() -> {
-                    if (previous.wasPlaying && previous.media != null) {
+                .subscribe(previous -> {
+                    if (previous.resume && previous.media != null) {
                         new PlaybackServiceStarter(context, previous.media).callEvenIfRunning(true).start();
                     } else if (previous.media != null
                             && (previous.media.fileExists() || NetworkUtils.isStreamingAllowed())) {
@@ -114,9 +122,8 @@ public class SmartPlaylistPlayer {
         EventBus.getDefault().post(new MessageEvent(message));
     }
 
-    private static class PreviousState {
+    private static class PreviousEpisode {
         private FeedMedia media;
-        private boolean wasPlaying;
-        private SmartPlaylistQueue.Snapshot queue;
+        private boolean resume;
     }
 }

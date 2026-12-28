@@ -32,6 +32,7 @@ import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
 import de.danoeh.antennapod.ui.screen.InboxFragment;
 import de.danoeh.antennapod.ui.screen.SearchFragment;
+import de.danoeh.antennapod.ui.screen.smartplaylist.SmartPlaylistPlayer;
 import de.danoeh.antennapod.ui.screen.smartplaylist.SmartPlaylistsFragment;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
@@ -50,6 +51,7 @@ import de.danoeh.antennapod.ui.common.ConfirmationDialog;
 import de.danoeh.antennapod.ui.MenuItemUtils;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
+import de.danoeh.antennapod.storage.database.SmartPlaylistQueue;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.screen.feed.ItemSortDialog;
 import de.danoeh.antennapod.event.EpisodeDownloadEvent;
@@ -114,6 +116,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     public void onStart() {
         super.onStart();
         loadItems();
+        refreshToolbarState();
         EventBus.getDefault().register(this);
     }
 
@@ -277,6 +280,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         boolean keepSorted = UserPreferences.isQueueKeepSorted();
         toolbar.getMenu().findItem(R.id.queue_lock).setChecked(UserPreferences.isQueueLocked());
         toolbar.getMenu().findItem(R.id.queue_lock).setVisible(!keepSorted);
+        toolbar.getMenu().findItem(R.id.restore_queue_item).setVisible(SmartPlaylistQueue.hasPreviousQueue());
     }
 
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
@@ -300,6 +304,9 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
             return true;
         } else if (itemId == R.id.refresh_item) {
             FeedUpdateManager.getInstance().runOnceOrAsk(requireContext());
+            return true;
+        } else if (itemId == R.id.restore_queue_item) {
+            SmartPlaylistPlayer.undo(requireContext());
             return true;
         } else if (itemId == R.id.smart_playlists_item) {
             ((MainActivity) getActivity()).loadChildFragment(new SmartPlaylistsFragment());

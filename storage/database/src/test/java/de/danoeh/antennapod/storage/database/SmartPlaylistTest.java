@@ -262,15 +262,48 @@ public class SmartPlaylistTest {
         DBWriter.addQueueItem(context, oldQueue.toArray(new FeedItem[0])).get();
         DBWriter.markItemsPlayed(FeedItem.NEW, false, Collections.singletonList(feedA.getItems().get(4))).get();
 
-        SmartPlaylistQueue.Snapshot snapshot = SmartPlaylistQueue.replace(context, 1, SmartPlaylistPicker.pick(
+        SmartPlaylistQueue.replace(context, 1, SmartPlaylistPicker.pick(
                 playlist(feedRule(feedA, SmartPlaylistRule.Order.NEWEST, 2))).getItems());
         assertEquals(Arrays.asList("A4", "A3"), queue());
         assertFalse(DBReader.getFeedItem(feedA.getItems().get(4).getId()).isNew());
 
-        SmartPlaylistQueue.restore(context, snapshot);
+        assertTrue(SmartPlaylistQueue.hasPreviousQueue());
+
+        SmartPlaylistQueue.restore(context);
+        assertFalse(SmartPlaylistQueue.hasPreviousQueue());
         assertEquals(Arrays.asList("B3", "B1"), queue());
         assertTrue(DBReader.getFeedItem(feedA.getItems().get(4).getId()).isNew());
         assertEquals(0, UserPreferences.getQueueSmartPlaylist());
+    }
+
+    @Test
+    public void testRestoreQueueAfterListening() throws Exception {
+        DBWriter.addQueueItem(context, feedB.getItems().get(3), feedB.getItems().get(1)).get();
+        PlaybackPreferences.writeMediaPlaying(DBReader.getFeedItem(feedB.getItems().get(3).getId()).getMedia());
+        SmartPlaylistQueue.replace(context, 1, Arrays.asList(
+                feedB.getItems().get(1), feedA.getItems().get(4), feedA.getItems().get(3)));
+        DBWriter.reorderQueue(SortOrder.DATE_OLD_NEW, false).get();
+        DBWriter.addQueueItem(context, feedC.getItems().get(0)).get();
+        DBWriter.markItemsPlayed(FeedItem.PLAYED, false,
+                Collections.singletonList(feedB.getItems().get(1))).get();
+        PlaybackPreferences.writeMediaPlaying(DBReader.getFeedItem(feedA.getItems().get(4).getId()).getMedia());
+
+        SmartPlaylistQueue.Snapshot snapshot = SmartPlaylistQueue.restore(context);
+        assertEquals(Arrays.asList("B3", "C0"), queue());
+        assertEquals(DBReader.getFeedItem(feedB.getItems().get(3).getId()).getMedia().getId(), snapshot.getMediaId());
+        assertFalse(snapshot.isCurrentEpisodeKept());
+        assertNull(SmartPlaylistQueue.restore(context));
+        assertEquals(Arrays.asList("B3", "C0"), queue());
+    }
+
+    @Test
+    public void testRestoreQueueKeepsPlayingManualEpisode() throws Exception {
+        DBWriter.addQueueItem(context, feedB.getItems().get(3)).get();
+        SmartPlaylistQueue.replace(context, 1, Collections.singletonList(feedA.getItems().get(4)));
+        DBWriter.addQueueItem(context, feedC.getItems().get(0)).get();
+        PlaybackPreferences.writeMediaPlaying(DBReader.getFeedItem(feedC.getItems().get(0).getId()).getMedia());
+        assertTrue(SmartPlaylistQueue.restore(context).isCurrentEpisodeKept());
+        assertEquals(Arrays.asList("B3", "C0"), queue());
     }
 
     @Test
