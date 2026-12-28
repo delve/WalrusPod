@@ -1139,6 +1139,10 @@
     <string name="smart_playlist_automation_title">Control by other apps</string>
     <string name="smart_playlist_automation_off">Let apps such as Tasker play or rebuild a smart playlist</string>
     <string name="smart_playlist_automation_on">Other apps can send a broadcast to this app with the action io.github.delve.walruspod.action.PLAY_SMART_PLAYLIST or io.github.delve.walruspod.action.REBUILD_SMART_PLAYLIST. Put the name of the smart playlist in the extra \"playlist\".</string>
+    <plurals name="tag_refreshed_message">
+        <item quantity="one">Checked %1$d podcast in \"%2$s\"</item>
+        <item quantity="other">Checked %1$d podcasts in \"%2$s\"</item>
+    </plurals>
     <string name="oldest_first_title">Download oldest first</string>
     <string name="oldest_first_summary">Keep the next unplayed episodes downloaded, starting with the oldest. Replaces automatic download for this podcast, but follows your automatic download conditions and episode limit.</string>
     <string name="oldest_first_limit_reached">Nothing will download, because your episode limit is reached. You can raise it in Settings, under Downloads.</string>
