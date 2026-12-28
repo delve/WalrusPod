@@ -60,7 +60,9 @@ public class OldestFirstDownloads {
                     break;
                 }
                 if (item.isDownloaded()) {
-                    numKept++;
+                    if (item.getMedia().fileExists()) {
+                        numKept++;
+                    }
                 } else if (item.getFeed().getPreferences().getFilter().shouldAutoDownload(item)) {
                     candidates.add(item);
                     numKept++;

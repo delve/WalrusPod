@@ -46,6 +46,13 @@ public abstract class EpisodeCleanupAlgorithm {
      */
     public abstract int getReclaimableItems();
 
+    public boolean isEpisodeLimitReached() {
+        int limit = UserPreferences.getEpisodeCacheSize();
+        return limit != UserPreferences.EPISODE_CACHE_SIZE_UNLIMITED
+                && DBReader.getTotalEpisodeCount(new FeedItemFilter(FeedItemFilter.DOWNLOADED))
+                        - getReclaimableItems() >= limit;
+    }
+
     /**
      * @param amountOfRoomNeeded the number of episodes we want to download
      * @return the number of episodes to delete in order to make room

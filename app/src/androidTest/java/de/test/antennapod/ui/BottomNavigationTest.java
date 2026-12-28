@@ -78,6 +78,10 @@ public class BottomNavigationTest {
         onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.toolbar)),
                 withText(R.string.subscriptions_label)), 1000));
 
+        clickBottomNavItem(R.string.smart_playlists_label_short);
+        onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.toolbar)),
+                withText(R.string.smart_playlists_label)), 1000));
+
         clickBottomNavOverflow(R.string.episodes_label);
         onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.toolbar)),
                 withText(R.string.episodes_label)), 1000));

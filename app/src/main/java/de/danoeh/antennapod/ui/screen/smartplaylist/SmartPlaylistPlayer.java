@@ -9,6 +9,8 @@ import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playlist.SmartPlaylist;
+import de.danoeh.antennapod.net.common.NetworkUtils;
+import de.danoeh.antennapod.playback.base.MediaItemAdapter;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -95,6 +97,13 @@ public class SmartPlaylistPlayer {
                 .subscribe(() -> {
                     if (previous.wasPlaying && previous.media != null) {
                         new PlaybackServiceStarter(context, previous.media).callEvenIfRunning(true).start();
+                    } else if (previous.media != null
+                            && (previous.media.fileExists() || NetworkUtils.isStreamingAllowed())) {
+                        PlaybackController.bindToMedia3Service(context, controller -> {
+                            controller.pause();
+                            controller.setMediaItem(MediaItemAdapter.fromMediaIdStub(previous.media.getId()));
+                            controller.prepare();
+                        });
                     } else {
                         PlaybackController.bindToMedia3Service(context, MediaController::pause);
                     }

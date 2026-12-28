@@ -115,6 +115,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
+    private @Nullable Snackbar snackbar;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -396,6 +397,11 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) {
             bottomSheetCallback.onStateChanged(null, getBottomSheet().getState()); // Update toolbar visibility
+            if (snackbar != null && snackbar.isShownOrQueued() && snackbar.getAnchorView() == null
+                    && getBottomSheet().getState() != BottomSheetBehavior.STATE_EXPANDED) {
+                snackbar.setAnchorViewLayoutListenerEnabled(true);
+                snackbar.setAnchorView(findViewById(R.id.audioplayerFragment));
+            }
         } else {
             getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
         }
@@ -675,7 +681,6 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEventMainThread(MessageEvent event) {
         Log.d(TAG, "onEvent(" + event + ")");
-        Snackbar snackbar;
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
             snackbar = Snackbar.make(findViewById(android.R.id.content), event.message, Snackbar.LENGTH_LONG);
             if (findViewById(R.id.bottomNavigationView).getVisibility() == View.VISIBLE) {

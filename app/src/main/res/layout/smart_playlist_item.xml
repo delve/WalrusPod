@@ -70,6 +70,7 @@
         android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/overflow_more"
-        app:srcCompat="@drawable/dots_vertical" />
+        app:srcCompat="@drawable/dots_vertical"
+        app:tint="?attr/action_icon_color" />
 
 </LinearLayout>

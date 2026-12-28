@@ -3,11 +3,12 @@ Test build of WalrusPod. It has passed the automated tests but may not have been
 WalrusPod is an unofficial version of AntennaPod. The AntennaPod team does not support it, so please report problems [here](https://github.com/delve/WalrusPod/issues).
 
 ## What's new compared with AntennaPod
-- **Smart playlists**: saved, ordered lists of rules, such as "Newest 3 from tag News", that fill the queue. There is a preview first and an undo afterwards.
+- **Smart playlists**: saved, ordered lists of rules, such as "Newest 3 from tag News", that fill the queue. There is a preview first and an undo afterwards. They have their own button on the bottom menu.
 - **Default playlist**: one playlist can refill the queue when it runs out, or when a refresh finds new episodes.
 - **Start a playlist from anywhere**: from a home screen shortcut, Android Auto, or another app such as Tasker (off by default).
 - **Refresh one tag**: pulling to refresh while viewing a tag only checks that tag's podcasts.
-- **Download oldest first**: a podcast can download its oldest unplayed episodes first.
+- **Download oldest first**: a podcast can download its oldest unplayed episodes first. It tells you if your episode limit stops it.
+- **Edit tags from a podcast's own screen**: in the menu at the top right, as well as by long-pressing the podcast.
 - **Own name, icon and app ID**: WalrusPod installs next to AntennaPod and does not replace it.
 
 ## Install
