@@ -733,6 +733,11 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         }
 
         @Override
+        protected boolean shouldSelectOnLongPress() {
+            return feed.getState() != Feed.STATE_NOT_SUBSCRIBED;
+        }
+
+        @Override
         protected void beforeBindViewHolder(EpisodeItemViewHolder holder, int pos) {
             holder.coverHolder.setVisibility(View.GONE); // Load it ourselves
         }

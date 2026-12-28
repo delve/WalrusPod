@@ -106,6 +106,10 @@ public class EpisodeItemListAdapter extends SelectableAdapter<EpisodeItemViewHol
         holder.itemView.setOnLongClickListener(v -> {
             longPressedItem = item;
             longPressedPosition = holder.getBindingAdapterPosition();
+            if (!inActionMode() && shouldSelectOnLongPress()) {
+                startSelectMode(longPressedPosition);
+                return true;
+            }
             return false;
         });
         holder.itemView.setOnTouchListener((v, e) -> {
@@ -130,6 +134,10 @@ public class EpisodeItemListAdapter extends SelectableAdapter<EpisodeItemViewHol
 
         afterBindViewHolder(holder, pos);
         holder.hideSeparatorIfNecessary();
+    }
+
+    protected boolean shouldSelectOnLongPress() {
+        return false;
     }
 
     protected void beforeBindViewHolder(EpisodeItemViewHolder holder, int pos) {

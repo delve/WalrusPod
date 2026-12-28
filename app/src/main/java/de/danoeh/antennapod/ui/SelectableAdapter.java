@@ -70,7 +70,6 @@ public abstract class SelectableAdapter<T extends RecyclerView.ViewHolder> exten
                     boolean selectAll = selectedIds.size() != getItemCount();
                     shouldSelectLazyLoadedItems = selectAll;
                     setSelected(0, getItemCount(), selectAll);
-                    toggleSelectAllIcon(mode.getMenu());
                     onSelectedItemsUpdated();
                     return true;
                 } else if (item.getItemId() == R.id.select_all_above) {
@@ -183,6 +182,8 @@ public abstract class SelectableAdapter<T extends RecyclerView.ViewHolder> exten
         boolean allSelected = selectedIds.size() == getItemCount();
         menu.findItem(R.id.select_toggle).setTitle(allSelected
                 ? R.string.deselect_all_label : R.string.select_all_label);
+        menu.findItem(R.id.select_toggle).setIcon(allSelected
+                ? R.drawable.ic_deselect_all : R.drawable.ic_select_all);
     }
 
     protected void onSelectedItemsUpdated() {
@@ -200,6 +201,7 @@ public abstract class SelectableAdapter<T extends RecyclerView.ViewHolder> exten
         actionMode.setTitle(activity.getResources()
                 .getQuantityString(R.plurals.num_selected_label, selectedIds.size(),
                 selectedCount, totalCount));
+        toggleSelectAllIcon(actionMode.getMenu());
     }
 
     public void setOnSelectModeListener(OnSelectModeListener onSelectModeListener) {
