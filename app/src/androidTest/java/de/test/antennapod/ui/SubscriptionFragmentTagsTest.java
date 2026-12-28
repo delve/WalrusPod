@@ -8,6 +8,8 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static de.test.antennapod.EspressoTestUtils.waitForViewGlobally;
+import static de.test.antennapod.NthMatcher.first;
 import static org.hamcrest.Matchers.allOf;
 
 import android.content.Intent;
@@ -109,6 +111,20 @@ public class SubscriptionFragmentTagsTest {
         assertFeedsDoNotExist(0, 1, 2, 3, 4);
         onView(allOf(withId(R.id.emptyViewTitle), withText(R.string.no_subscriptions_head_label))).check(matches(isDisplayed()));
         onView(allOf(withId(R.id.emptyViewMessage), withText(R.string.no_subscriptions_filtered_label))).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void testRefreshTag() {
+        UserPreferences.setAllowMobileFeedRefresh(true);
+        clickTag(withText("abc"));
+        onView(first(EspressoTestUtils.actionBarOverflow())).perform(click());
+        onView(withText(R.string.refresh_label)).perform(click());
+
+        waitForViewGlobally(withText(InstrumentationRegistry.getInstrumentation().getTargetContext().getResources()
+                .getQuantityString(R.plurals.tag_refreshed_message, 1, 1, "abc")), 20000);
+        onView(withText(R.string.download_error_details)).perform(click());
+        onView(allOf(withId(android.R.id.text1), withText(uiTestUtils.hostedFeeds.get(1).getTitle())))
+                .check(matches(isDisplayed()));
     }
 
     private void clickTag(Matcher<View> m) {

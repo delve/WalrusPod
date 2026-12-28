@@ -15,8 +15,10 @@ import androidx.work.WorkManager;
 import java.util.concurrent.TimeUnit;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
+import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.net.download.service.R;
 import de.danoeh.antennapod.net.download.service.feed.local.LocalFeedUpdater;
 import de.danoeh.antennapod.net.download.service.feed.remote.DefaultDownloaderFactory;
@@ -34,6 +36,7 @@ import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.model.download.DownloadError;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.download.DownloadRequest;
 
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadRequestBuilder;
@@ -41,6 +44,7 @@ import de.danoeh.antennapod.parser.feed.FeedHandlerResult;
 import de.danoeh.antennapod.storage.database.NonSubscribedFeedsCleaner;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
+import org.greenrobot.eventbus.EventBus;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -119,6 +123,9 @@ public class FeedUpdateWorker extends Worker {
         }
         long newestItemBeforeRefresh = DBReader.getNewestItemId();
         refreshFeeds(toUpdate,  force);
+        if (tag != null && !isStopped()) {
+            showTagRefreshed(tag, toUpdate);
+        }
         if (DBReader.getNewestItemId() > newestItemBeforeRefresh) {
             SmartPlaylistQueue.rebuildAfterRefresh(getApplicationContext());
         }
@@ -128,6 +135,29 @@ public class FeedUpdateWorker extends Worker {
         notificationManager.cancel(R.id.notification_updating_feeds);
         SynchronizationQueue.getInstance().syncImmediately();
         return Result.success();
+    }
+
+    private void showTagRefreshed(String tag, List<Feed> refreshed) {
+        Context context = getApplicationContext();
+        String title = context.getResources().getQuantityString(R.plurals.tag_refreshed_message, refreshed.size(),
+                refreshed.size(), FeedPreferences.TAG_UNTAGGED.equals(tag)
+                        ? context.getString(R.string.tag_untagged) : tag);
+        if (refreshed.isEmpty()) {
+            EventBus.getDefault().post(new MessageEvent(title));
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (Feed feed : refreshed) {
+            names.add(feed.getHumanReadableIdentifier());
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        EventBus.getDefault().post(new MessageEvent(title,
+                activity -> new MaterialAlertDialogBuilder(activity)
+                        .setTitle(title)
+                        .setItems(names.toArray(new String[0]), null)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show(),
+                context.getString(R.string.download_error_details)));
     }
 
     @NonNull
