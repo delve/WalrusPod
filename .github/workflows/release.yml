@@ -103,11 +103,17 @@ jobs:
       - name: Build
         env:
           NUMBER: ${{ needs.plan.outputs.number }}
-        run: ./gradlew :app:assemblePlayRelease "-PwalrusPodRelease=$NUMBER"
+        run: ./gradlew :app:assemblePlayRelease :app:bundlePlayRelease "-PwalrusPodRelease=$NUMBER"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: temporary-key-apk
           path: app/build/outputs/apk/play/release/app-play-release.apk
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: temporary-key-bundle
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
           if-no-files-found: error
           retention-days: 1
 
@@ -122,6 +128,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: temporary-key-apk
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: temporary-key-bundle
       - name: Sign
         env:
           RELEASE_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
@@ -142,6 +151,9 @@ jobs:
           fi
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias walruspod --ks-pass env:RELEASE_KEYSTORE_PASSWORD --out "WalrusPod-$VERSION.apk" app-play-release.apk
+          zip -q -d app-play-release.aab 'META-INF/*.SF' 'META-INF/*.RSA' META-INF/MANIFEST.MF
+          mkdir bundle
+          jarsigner -keystore "$keystore" -storetype PKCS12 -storepass:env RELEASE_KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "bundle/WalrusPod-$VERSION.aab" app-play-release.aab walruspod
       - name: Verify
         id: verify
         env:
@@ -161,11 +173,21 @@ jobs:
             exit 1
           fi
           echo "package=$package" >> "$GITHUB_OUTPUT"
+          bundle="bundle/WalrusPod-$VERSION.aab"
+          grep -qF "jar verified." <<< "$(jarsigner -verify "$bundle")"
+          apkSigner=$("$tools/apksigner" verify --print-certs "$apk" | grep -oP 'SHA-256 digest: \K[0-9a-f]+' | head -1)
+          bundleSigner=$(keytool -printcert -jarfile "$bundle" | grep -oP 'SHA256: \K[0-9A-F:]+' | tr -d ':' | tr 'A-F' 'a-f')
+          [ -n "$apkSigner" ] && [ "$apkSigner" = "$bundleSigner" ] || { echo "::error::The bundle and the APK are not signed with the same key"; exit 1; }
           sha256sum "$apk" > "$apk.sha256"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: signed-apk
           path: WalrusPod-*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-bundle
+          path: bundle/WalrusPod-*.aab
           if-no-files-found: error
 
   smoke-test:
@@ -239,3 +261,50 @@ jobs:
             printf '\n## Source code\nWalrusPod is licensed under the GPL-3.0. The complete source code for this release is at %s/%s/tree/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG"
           } > notes.md
           gh release create "$TAG" WalrusPod-* --target "$RELEASE_SHA" --prerelease --title "WalrusPod $VERSION" --notes-file notes.md --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
+
+  google-play:
+    name: "Upload to Google Play"
+    if: github.event_name != 'pull_request'
+    needs: [ plan, publish ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check Google Play access
+        id: access
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so this release was not uploaded to Google Play"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.access.outputs.configured == 'true'
+        with:
+          name: signed-bundle
+      - name: Release to internal testers
+        id: release
+        if: steps.access.outputs.configured == 'true'
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.delve.walruspod
+          releaseFiles: WalrusPod-*.aab
+          releaseName: ${{ needs.plan.outputs.name }}
+          tracks: internal
+          status: completed
+      - name: Upload as a draft instead
+        if: steps.release.outcome == 'failure'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.delve.walruspod
+          releaseFiles: WalrusPod-*.aab
+          releaseName: ${{ needs.plan.outputs.name }}
+          tracks: internal
+          status: draft
+      - name: Explain the draft
+        if: steps.release.outcome == 'failure'
+        run: echo "::warning::Google Play only accepted this release as a draft. Roll it out from Internal testing in the Play Console."

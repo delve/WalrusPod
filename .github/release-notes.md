@@ -19,4 +19,4 @@ WalrusPod is an unofficial version of AntennaPod. The AntennaPod team does not s
 Later releases install over this one and keep your data.
 
 ## Known leftovers
-- Translated texts, the documentation and privacy policy links, and the name sent to podcast servers still say AntennaPod.
+- Translated texts, the documentation links, and the name sent to podcast servers still say AntennaPod.
