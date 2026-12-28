@@ -7,20 +7,23 @@
 
     <item
         android:id="@+id/select_toggle"
+        android:icon="@drawable/ic_select_all"
         android:title="@string/select_all_label"
-        android:showAsAction="never"
-        app:showAsAction="never" />
+        android:showAsAction="always"
+        app:showAsAction="always" />
 
     <item
         android:id="@+id/select_all_above"
+        android:icon="@drawable/ic_select_all_above"
         android:title="@string/select_all_above"
-        android:showAsAction="never"
-        app:showAsAction="never" />
+        android:showAsAction="always"
+        app:showAsAction="always" />
 
     <item
         android:id="@+id/select_all_below"
+        android:icon="@drawable/ic_select_all_below"
         android:title="@string/select_all_below"
-        android:showAsAction="never"
-        app:showAsAction="never" />
+        android:showAsAction="always"
+        app:showAsAction="always" />
 
 </menu>
