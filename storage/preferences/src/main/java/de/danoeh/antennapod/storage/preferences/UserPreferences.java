@@ -72,6 +72,7 @@ public abstract class UserPreferences {
     public static final String PREF_QUEUE_KEEP_SORTED_ORDER = "prefQueueKeepSortedOrder";
     private static final String PREF_QUEUE_SMART_PLAYLIST = "prefQueueSmartPlaylist";
     private static final String PREF_QUEUE_SMART_PLAYLIST_ITEMS = "prefQueueSmartPlaylistItems";
+    private static final String PREF_QUEUE_BEFORE_SMART_PLAYLIST = "prefQueueBeforeSmartPlaylist";
     public static final String PREF_SMART_PLAYLIST_AUTOMATION = "prefSmartPlaylistAutomation";
     public static final String PREF_NEW_EPISODES_ACTION = "prefNewEpisodesAction";
     private static final String PREF_DOWNLOADS_SORTED_ORDER = "prefDownloadSortedOrder";
@@ -940,6 +941,15 @@ public abstract class UserPreferences {
 
     public static void clearQueueSmartPlaylist() {
         setQueueSmartPlaylist(0, Collections.emptySet());
+    }
+
+    @Nullable
+    public static String getQueueBeforeSmartPlaylist() {
+        return prefs.getString(PREF_QUEUE_BEFORE_SMART_PLAYLIST, null);
+    }
+
+    public static void setQueueBeforeSmartPlaylist(@Nullable String snapshot) {
+        prefs.edit().putString(PREF_QUEUE_BEFORE_SMART_PLAYLIST, snapshot).apply();
     }
 
     public static boolean isSmartPlaylistAutomationEnabled() {

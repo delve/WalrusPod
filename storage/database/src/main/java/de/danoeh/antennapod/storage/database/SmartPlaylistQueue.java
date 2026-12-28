@@ -13,14 +13,17 @@ import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManager;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import org.greenrobot.eventbus.EventBus;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class SmartPlaylistQueue {
     private static final String TAG = "SmartPlaylistQueue";
@@ -30,38 +33,150 @@ public class SmartPlaylistQueue {
     }
 
     public static class Snapshot {
-        private final List<FeedItem> queue = new ArrayList<>();
-        private final List<FeedItem> newItems = new ArrayList<>();
+        private final Set<Long> queue = new LinkedHashSet<>();
+        private final Set<Long> played = new HashSet<>();
+        private final Set<Long> newItems = new HashSet<>();
+        private final Set<Long> added = new HashSet<>();
+        private final Set<Long> placedItems = new HashSet<>();
         private long playlistId;
-        private Set<Long> placedItems = Collections.emptySet();
+        private long mediaId;
+        private boolean wasPlaying;
+        private boolean currentEpisodeKept;
+
+        public long getMediaId() {
+            return mediaId;
+        }
+
+        public boolean wasPlaying() {
+            return wasPlaying;
+        }
+
+        public boolean isCurrentEpisodeKept() {
+            return currentEpisodeKept;
+        }
+
+        private String toJson() throws JSONException {
+            return new JSONObject()
+                    .put("queue", new JSONArray(queue))
+                    .put("played", new JSONArray(played))
+                    .put("newItems", new JSONArray(newItems))
+                    .put("added", new JSONArray(added))
+                    .put("placedItems", new JSONArray(placedItems))
+                    .put("playlistId", playlistId)
+                    .put("mediaId", mediaId)
+                    .put("wasPlaying", wasPlaying)
+                    .toString();
+        }
+
+        private static Snapshot fromJson(String json) throws JSONException {
+            JSONObject object = new JSONObject(json);
+            Snapshot snapshot = new Snapshot();
+            readIds(object.getJSONArray("queue"), snapshot.queue);
+            readIds(object.getJSONArray("played"), snapshot.played);
+            readIds(object.getJSONArray("newItems"), snapshot.newItems);
+            readIds(object.getJSONArray("added"), snapshot.added);
+            readIds(object.getJSONArray("placedItems"), snapshot.placedItems);
+            snapshot.playlistId = object.getLong("playlistId");
+            snapshot.mediaId = object.getLong("mediaId");
+            snapshot.wasPlaying = object.getBoolean("wasPlaying");
+            return snapshot;
+        }
+
+        private static void readIds(JSONArray array, Set<Long> ids) throws JSONException {
+            for (int i = 0; i < array.length(); i++) {
+                ids.add(array.getLong(i));
+            }
+        }
     }
 
-    @NonNull
-    public static Snapshot replace(@NonNull Context context, long playlistId, @NonNull List<FeedItem> items) {
-        Snapshot snapshot = new Snapshot();
+    public static void replace(@NonNull Context context, long playlistId, @NonNull List<FeedItem> items) {
         runAndWait(() -> {
-            snapshot.queue.addAll(DBReader.getQueue());
-            snapshot.playlistId = UserPreferences.getQueueSmartPlaylist();
-            snapshot.placedItems = UserPreferences.getQueueSmartPlaylistItems();
-            for (FeedItem item : items) {
-                if (item.isNew()) {
-                    snapshot.newItems.add(item);
+            List<FeedItem> oldQueue = DBReader.getQueue();
+            Snapshot snapshot = new Snapshot();
+            for (FeedItem item : oldQueue) {
+                snapshot.queue.add(item.getId());
+                if (item.isPlayed()) {
+                    snapshot.played.add(item.getId());
                 }
             }
+            for (FeedItem item : items) {
+                if (item.isNew()) {
+                    snapshot.newItems.add(item.getId());
+                }
+            }
+            snapshot.added.addAll(getIds(items));
+            snapshot.playlistId = UserPreferences.getQueueSmartPlaylist();
+            snapshot.placedItems.addAll(UserPreferences.getQueueSmartPlaylistItems());
+            snapshot.mediaId = PlaybackPreferences.getCurrentlyPlayingFeedMediaId();
+            snapshot.wasPlaying = PlaybackPreferences.getCurrentPlayerStatus()
+                    == PlaybackPreferences.PLAYER_STATUS_PLAYING;
+            try {
+                UserPreferences.setQueueBeforeSmartPlaylist(snapshot.toJson());
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
             UserPreferences.setQueueSmartPlaylist(playlistId, getIds(items));
-            writeQueue(context, snapshot.queue, items);
+            writeQueue(context, oldQueue, items);
         });
-        return snapshot;
     }
 
-    public static void restore(@NonNull Context context, @NonNull Snapshot snapshot) {
+    public static boolean hasPreviousQueue() {
+        Snapshot snapshot = loadSnapshot();
+        return snapshot != null && !snapshot.queue.isEmpty();
+    }
+
+    @Nullable
+    private static Snapshot loadSnapshot() {
+        String json = UserPreferences.getQueueBeforeSmartPlaylist();
+        if (json == null) {
+            return null;
+        }
+        try {
+            return Snapshot.fromJson(json);
+        } catch (JSONException e) {
+            Log.e(TAG, Log.getStackTraceString(e));
+            return null;
+        }
+    }
+
+    @Nullable
+    public static Snapshot restore(@NonNull Context context) {
+        AtomicReference<Snapshot> restored = new AtomicReference<>();
         runAndWait(() -> {
+            Snapshot snapshot = loadSnapshot();
+            if (snapshot == null) {
+                return;
+            }
+            restored.set(snapshot);
+            List<FeedItem> newQueue = new ArrayList<>();
+            for (long id : snapshot.queue) {
+                FeedItem item = DBReader.getFeedItem(id);
+                if (item != null && (!item.isPlayed() || snapshot.played.contains(id))) {
+                    newQueue.add(item);
+                }
+            }
+            Set<Long> added = new HashSet<>(snapshot.added);
+            added.addAll(UserPreferences.getQueueSmartPlaylistItems());
+            long currentMediaId = PlaybackPreferences.getCurrentlyPlayingFeedMediaId();
+            snapshot.currentEpisodeKept = currentMediaId == snapshot.mediaId;
+            List<FeedItem> oldQueue = DBReader.getQueue();
+            for (FeedItem item : oldQueue) {
+                if (!added.contains(item.getId())) {
+                    if (item.getMedia() != null && item.getMedia().getId() == currentMediaId) {
+                        snapshot.currentEpisodeKept = true;
+                    }
+                    if (!newQueue.contains(item)) {
+                        newQueue.add(item);
+                    }
+                }
+            }
+            UserPreferences.setQueueBeforeSmartPlaylist(null);
             UserPreferences.setQueueSmartPlaylist(snapshot.playlistId, snapshot.placedItems);
-            writeQueue(context, DBReader.getQueue(), snapshot.queue);
+            writeQueue(context, oldQueue, newQueue);
             List<FeedItem> newAgain = new ArrayList<>();
-            for (FeedItem oldItem : snapshot.newItems) {
-                FeedItem item = DBReader.getFeedItem(oldItem.getId());
-                if (item != null && !item.isPlayed() && !snapshot.queue.contains(item)) {
+            for (long id : snapshot.newItems) {
+                FeedItem item = DBReader.getFeedItem(id);
+                if (item != null && !item.isPlayed() && !newQueue.contains(item)) {
                     newAgain.add(item);
                 }
             }
@@ -69,6 +184,7 @@ public class SmartPlaylistQueue {
                 DBWriter.markItemsPlayed(FeedItem.NEW, false, newAgain);
             }
         });
+        return restored.get();
     }
 
     public static boolean rebuild(@NonNull Context context, @NonNull SmartPlaylist playlist) {

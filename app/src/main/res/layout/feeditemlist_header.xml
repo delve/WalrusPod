@@ -61,9 +61,23 @@
                 tools:visibility="visible" />
 
             <ImageButton
+                android:id="@+id/butEditTags"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="@dimen/feed_header_button_margin"
+                android:background="?attr/selectableItemBackground"
+                android:contentDescription="@string/edit_tags"
+                android:scaleType="fitXY"
+                android:padding="12dp"
+                app:srcCompat="@drawable/ic_tag"
+                app:tint="@color/white"
+                tools:visibility="visible" />
+
+            <ImageButton
                 android:id="@+id/butFilter"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:layout_marginStart="@dimen/feed_header_button_margin"
                 android:background="?attr/selectableItemBackground"
                 android:contentDescription="@string/filter"
                 android:scaleType="fitXY"
@@ -75,6 +89,7 @@
                 android:id="@+id/butShowSettings"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:layout_marginStart="@dimen/feed_header_button_margin"
                 android:background="?attr/selectableItemBackground"
                 android:contentDescription="@string/show_feed_settings_label"
                 android:scaleType="fitXY"

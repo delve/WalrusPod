@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
@@ -75,6 +76,15 @@ public class FeedSettingsTest {
         onView(withText(R.string.cancel_label)).perform(click());
 
         clickPreference(R.string.feed_volume_adapdation);
+        onView(withText(R.string.cancel_label)).perform(click());
+    }
+
+    @Test
+    public void testEditTagsFromEpisodeList() {
+        onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.appBar)),
+                withText(feed.getTitle()), isDisplayed()), 1000));
+        onView(withId(R.id.butEditTags)).perform(click());
+        onView(withText(R.string.feed_tags_label)).check(matches(isDisplayed()));
         onView(withText(R.string.cancel_label)).perform(click());
     }
 }

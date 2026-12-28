@@ -59,6 +59,7 @@ import de.danoeh.antennapod.ui.screen.download.DownloadLogDetailsDialog;
 import de.danoeh.antennapod.ui.screen.download.DownloadLogFragment;
 import de.danoeh.antennapod.ui.screen.episode.ItemPagerFragment;
 import de.danoeh.antennapod.ui.screen.feed.preferences.FeedSettingsFragment;
+import de.danoeh.antennapod.ui.screen.feed.preferences.TagSettingsDialog;
 import de.danoeh.antennapod.ui.screen.subscriptions.FeedMenuHandler;
 import de.danoeh.antennapod.ui.swipeactions.SwipeActions;
 import io.reactivex.rxjava3.core.Completable;
@@ -278,7 +279,6 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             viewBinding.toolbar.getMenu().findItem(R.id.sort_items).setVisible(false);
             viewBinding.toolbar.getMenu().findItem(R.id.refresh_item).setVisible(false);
             viewBinding.toolbar.getMenu().findItem(R.id.action_search).setVisible(false);
-            viewBinding.toolbar.getMenu().findItem(R.id.edit_tags).setVisible(false);
         } else if (feed.getState() == Feed.STATE_ARCHIVED) {
             viewBinding.toolbar.getMenu().findItem(R.id.sort_items).setVisible(false);
         }
@@ -535,6 +535,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         boolean isArchived = feed.getState() == Feed.STATE_ARCHIVED;
         boolean showSettingsButtons = !isNotSubscribed && !isArchived && getActivity() instanceof MainActivity;
         viewBinding.header.butShowInfo.setVisibility(!isNotSubscribed ? View.VISIBLE : View.GONE);
+        viewBinding.header.butEditTags.setVisibility(showSettingsButtons ? View.VISIBLE : View.GONE);
         viewBinding.header.butFilter.setVisibility(showSettingsButtons ? View.VISIBLE : View.GONE);
         viewBinding.header.butShowSettings.setVisibility(showSettingsButtons ? View.VISIBLE : View.GONE);
         viewBinding.header.butSubscribe.setVisibility(isNotSubscribed ? View.VISIBLE : View.GONE);
@@ -572,6 +573,13 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                 return;
             }
             ((MainActivity) getActivity()).loadChildFragment(FeedSettingsFragment.newInstance(feed));
+        });
+        viewBinding.header.butEditTags.setOnClickListener(v -> {
+            if (feed == null) {
+                return;
+            }
+            TagSettingsDialog.newInstance(Collections.singletonList(feed.getPreferences()))
+                    .show(getChildFragmentManager(), TagSettingsDialog.TAG);
         });
         viewBinding.header.butFilter.setOnClickListener(v -> {
             if (feed == null) {

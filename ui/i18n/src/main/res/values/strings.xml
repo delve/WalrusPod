@@ -1090,6 +1090,7 @@
     <string name="smart_playlist_no_match">No episode matches this smart playlist. Your queue was not changed.</string>
     <string name="smart_playlist_not_found">Smart playlist not found</string>
     <string name="smart_playlist_playing">Queue replaced with \"%1$s\"</string>
+    <string name="smart_playlist_restore_queue">Restore previous queue</string>
     <string name="smart_playlist_preview_empty">No episode matches these rules</string>
     <string name="smart_playlist_preview_summary">%1$s, %2$s in total</string>
     <string name="smart_playlist_rule_unavailable">A podcast or tag is no longer available, so its rule is skipped.</string>

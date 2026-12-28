@@ -16,6 +16,7 @@ import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.SmartPlaylistStore;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
+import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
 import de.danoeh.antennapod.ui.screen.smartplaylist.SmartPlaylistsFragment;
 import de.test.antennapod.EspressoTestUtils;
 import org.awaitility.Awaitility;
@@ -33,6 +34,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -86,6 +88,21 @@ public class SmartPlaylistsTest {
 
     @Test
     public void testUndoRestoresQueueAndCurrentEpisode() throws Exception {
+        testUndo(() -> onView(withText(R.string.undo)).perform(click()));
+    }
+
+    @Test
+    public void testRestoreFromQueueScreen() throws Exception {
+        testUndo(() -> {
+            activityRule.getActivity().runOnUiThread(
+                    () -> activityRule.getActivity().loadFragment(QueueFragment.TAG, null));
+            waitForViewGlobally(allOf(withId(R.id.restore_queue_item), isDisplayed()), 5000);
+            onView(withId(R.id.restore_queue_item)).perform(click());
+        });
+        onView(withId(R.id.restore_queue_item)).check(doesNotExist());
+    }
+
+    private void testUndo(Runnable undoAction) throws Exception {
         UserPreferences.setAllowMobileStreaming(true);
         List<FeedItem> oldQueue = DBReader.getEpisodes(0, 3,
                 new FeedItemFilter(FeedItemFilter.HAS_MEDIA), SortOrder.DATE_OLD_NEW);
@@ -109,7 +126,7 @@ public class SmartPlaylistsTest {
         Awaitility.await("Playlist starts").atMost(2, TimeUnit.SECONDS).untilAsserted(() -> assertEquals(
                 newQueue.get(0).getMedia().getId(), PlaybackPreferences.getCurrentlyPlayingFeedMediaId()));
         waitForViewGlobally(allOf(withId(R.id.playerFragment), isDisplayed()), 2000);
-        onView(withText(R.string.undo)).perform(click());
+        undoAction.run();
         Awaitility.await("Queue restored").atMost(5, TimeUnit.SECONDS).untilAsserted(
                 () -> assertEquals(oldQueue, DBReader.getQueue()));
         Awaitility.await("Episode restored").atMost(5, TimeUnit.SECONDS).untilAsserted(
